@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Smart Bin Dashboard</title>
+    <meta http-equiv="refresh" content="5"> 
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f0f2f5; text-align: center; padding: 40px; }
+        .bin-container { display: flex; justify-content: center; flex-wrap: wrap; gap: 25px; }
+        .bin-card { background: white; padding: 20px; border-radius: 15px; width: 200px; box-shadow: 0 10px 20px rgba(0,0,0,0.05); border: 1px solid #e0e0e0; }
+        
+        .gauge-container { 
+            height: 150px; width: 70px; background: #e9ecef; 
+            margin: 20px auto; position: relative; 
+            border: 2px solid #343a40; border-radius: 0 0 8px 8px; overflow: hidden;
+        }
+
+        .fill { 
+            position: absolute; bottom: 0; width: 100%; 
+            transition: height 0.8s cubic-bezier(0.4, 0, 0.2, 1); 
+        }
+
+        .green { background: #28a745; }
+        .red { background: #dc3545; box-shadow: 0 -5px 10px rgba(220, 53, 69, 0.4); }
+    </style>
+</head>
+<body>
+    <h1>Smart Bin Monitoring System</h1>
+    <div class="bin-container">
+        <% for(let id in bins) { %>
+            <div class="bin-card">
+                <h3>Bin <%= id %></h3>
+                
+                <div class="gauge-container">
+                    <div class="fill <%= bins[id].fullness >= 90 ? 'red' : 'green' %>" 
+                         data-height="<%= bins[id].fullness %>">
+                    </div>
+                </div>
+
+                <p style="font-size: 1.2em;"><strong><%= bins[id].fullness %>%</strong></p>
+                <small>Sensor Base: <%= bins[id].initialDistance %> cm</small>
+                <p style="color: #6c757d; font-size: 0.8em;">Updated: <%= bins[id].lastUpdate %></p>
+            </div>
+        <% } %>
+    </div>
+
+    <script>
+        // This script runs on the browser to set the heights properly
+        document.querySelectorAll('.fill').forEach(el => {
+            const height = el.getAttribute('data-height');
+            el.style.height = height + '%';
+        });
+    </script>
+</body>
+</html>
