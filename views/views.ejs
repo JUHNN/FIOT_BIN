@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Chatbot</title>
+  <style>
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background:#f0f2f5; padding:40px; }
+    .btn { padding:10px 14px; border-radius:10px; border:1px solid #ddd; background:#fff; cursor:pointer; text-decoration:none; color:inherit; display:inline-block; }
+    .box { background:#fff; border:1px solid #e0e0e0; border-radius:14px; padding:16px; box-shadow:0 10px 20px rgba(0,0,0,0.05); max-width:900px; margin:0 auto; }
+    .msg { padding:10px 12px; border-radius:12px; margin:10px 0; white-space:pre-wrap; }
+    .user { background:#e9f5ff; border:1px solid #cfe9ff; }
+    .assistant { background:#f7f7f7; border:1px solid #eee; }
+    input { width:100%; padding:12px; border-radius:12px; border:1px solid #ddd; }
+  </style>
+</head>
+<body>
+  <div style="max-width:900px; margin:0 auto; display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+    <a class="btn" href="/dashboard">← Back</a>
+    <a class="btn" href="/monitor">Monitor</a>
+    <a class="btn" href="/map">Map</a>
+  </div>
+
+  <div class="box">
+    <h2 style="margin-top:0;">AI Chatbot</h2>
+
+    <div>
+      <% chat.forEach(m => { %>
+        <div class="msg <%= m.role === 'user' ? 'user' : 'assistant' %>"><%= m.text %></div>
+      <% }) %>
+    </div>
+
+    <form method="POST" action="/chat" style="margin-top:12px;">
+      <input name="message" placeholder="Ask for advice..." autocomplete="off" />
+    </form>
+  </div>
+</body>
+</html>

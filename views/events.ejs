@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Events</title>
+  <style>
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background:#f0f2f5; padding:40px; }
+    .top { display:flex; justify-content:space-between; align-items:center; }
+    .btn { padding:10px 14px; border-radius:10px; border:1px solid #ddd; background:#fff; cursor:pointer; }
+    .grid { display:flex; gap:16px; flex-wrap:wrap; margin-top:20px; }
+    .card { background:#fff; border:1px solid #e0e0e0; border-radius:14px; padding:16px; width:280px; box-shadow:0 10px 20px rgba(0,0,0,0.05); }
+    img { width:100%; border-radius:10px; border:1px solid #eee; margin-top:10px; }
+    .muted { color:#6c757d; font-size:0.9em; }
+    form { display:inline; }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <h1 style="margin:0;">Event List</h1>
+    <a class="btn" href="/events/new">＋ Add Event</a>
+  </div>
+
+  <% if (!events.length) { %>
+    <p class="muted">No events yet. Click “Add Event”.</p>
+  <% } %>
+
+  <div class="grid">
+    <% events.forEach(ev => { %>
+      <div class="card">
+        <h3 style="margin:0 0 6px 0;"><%= ev.name %></h3>
+        <div class="muted"><%= ev.location %></div>
+        <div class="muted">Created: <%= new Date(ev.created_at).toLocaleString('en-SG', { timeZone:'Asia/Singapore' }) %></div>
+
+        <% if (ev.map_filename) { %>
+          <img src="/uploads/<%= ev.map_filename %>" alt="Map" />
+        <% } %>
+
+        <div style="margin-top:12px; display:flex; gap:10px; flex-wrap:wrap;">
+          <form method="POST" action="/events/<%= ev.event_id %>/select">
+            <button class="btn" type="submit">
+              <%= (activeEventId === ev.event_id) ? "Active ✅" : "Open" %>
+            </button>
+          </form>
+
+          <form method="POST" action="/events/<%= ev.event_id %>/delete" onsubmit="return confirm('Delete this event and all its data?');">
+            <button class="btn" type="submit">Delete</button>
+          </form>
+        </div>
+      </div>
+    <% }) %>
+  </div>
+</body>
+</html>

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Dashboard</title>
+  <meta http-equiv="refresh" content="5">
+  <style>
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background:#f0f2f5; padding:40px; }
+    .row { display:flex; gap:16px; flex-wrap:wrap; align-items:stretch; }
+    .card { background:#fff; border:1px solid #e0e0e0; border-radius:14px; padding:16px; box-shadow:0 10px 20px rgba(0,0,0,0.05); }
+    .kpi { width:220px; }
+    .btn { padding:10px 14px; border-radius:10px; border:1px solid #ddd; background:#fff; cursor:pointer; text-decoration:none; color:inherit; display:inline-block; }
+    .muted { color:#6c757d; }
+  </style>
+</head>
+<body>
+  <h1 style="margin:0;"><%= event.name %></h1>
+  <div class="muted"><%= event.location %></div>
+
+  <div style="margin-top:16px; display:flex; gap:10px; flex-wrap:wrap;">
+    <a class="btn" href="/map">Map</a>
+    <a class="btn" href="/monitor">Monitor</a>
+    <a class="btn" href="/chat">Chatbot</a>
+    <form method="POST" action="/analyse" style="display:inline;">
+      <button class="btn" type="submit">Analyse</button>
+    </form>
+    <a class="btn" href="/">Change Event</a>
+  </div>
+
+  <div class="row" style="margin-top:16px;">
+    <div class="card kpi">
+      <div class="muted">Number of bins</div>
+      <div style="font-size:2em;"><strong><%= numberOfBins %></strong></div>
+    </div>
+
+    <div class="card kpi">
+      <div class="muted">Full bins (≥ 90%)</div>
+      <div style="font-size:2em;"><strong><%= fullBinsCount %></strong></div>
+    </div>
+
+    <div class="card" style="flex:1; min-width:320px;">
+      <div class="muted">Top bin trend (Bin <%= topBinId %>, last 30 minutes)</div>
+      <canvas id="trend" height="90"></canvas>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    const labels = <%- JSON.stringify(chartLabels) %>;
+    const values = <%- JSON.stringify(chartValues) %>;
+
+    const ctx = document.getElementById("trend").getContext("2d");
+    new Chart(ctx, {
+      type: "line",
+      data: { labels, datasets: [{ label: "Fullness (%)", data: values, tension: 0.25, pointRadius: 0 }] },
+      options: { responsive: true, scales: { y: { min: 0, max: 100 } } }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Map</title>
+  <style>
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background:#f0f2f5; padding:40px; }
+    .btn { padding:10px 14px; border-radius:10px; border:1px solid #ddd; background:#fff; cursor:pointer; text-decoration:none; color:inherit; display:inline-block; }
+    .layout { display:flex; gap:16px; align-items:flex-start; }
+    .panel { width:220px; background:#fff; border:1px solid #e0e0e0; border-radius:14px; padding:12px; box-shadow:0 10px 20px rgba(0,0,0,0.05); }
+    .bin { border:1px solid #ddd; border-radius:10px; padding:10px; margin:8px 0; background:#fff; cursor:grab; text-align:center; }
+    .mapWrap { flex:1; background:#fff; border:1px solid #e0e0e0; border-radius:14px; padding:12px; box-shadow:0 10px 20px rgba(0,0,0,0.05); }
+    .mapBox { position:relative; width:100%; max-width:900px; margin:0 auto; }
+    .mapBox img { width:100%; display:block; border-radius:12px; border:1px solid #eee; }
+    .marker { position:absolute; transform:translate(-50%, -50%); width:40px; height:40px; border-radius:999px;
+              border:2px solid #343a40; background:#fff; display:flex; align-items:center; justify-content:center;
+              cursor:grab; user-select:none; }
+    .muted { color:#6c757d; font-size:0.9em; }
+  </style>
+</head>
+<body>
+  <h1 style="margin:0;"><%= event.name %> — Map</h1>
+  <div class="muted"><%= event.location %></div>
+
+  <div style="margin-top:12px; display:flex; gap:10px; flex-wrap:wrap;">
+    <a class="btn" href="/dashboard">← Back</a>
+    <a class="btn" href="/monitor">Monitor</a>
+  </div>
+
+  <div class="layout" style="margin-top:16px;">
+    <div class="panel">
+      <div class="muted">Drag bins onto the map</div>
+      <div id="binPalette"></div>
+    </div>
+
+    <div class="mapWrap">
+      <% if (!event.map_filename) { %>
+        <p class="muted">No map uploaded for this event. Go back and re-create the event with a map.</p>
+      <% } else { %>
+        <div class="mapBox" id="mapBox">
+          <img id="mapImg" src="/uploads/<%= event.map_filename %>" alt="Map"/>
+        </div>
+        <p class="muted">Tip: You can drag markers after placing.</p>
+      <% } %>
+    </div>
+  </div>
+
+  <script>
+    const positions = <%- JSON.stringify(positions) %>; // [{bin_id, x_pct, y_pct}, ...]
+    const palette = document.getElementById("binPalette");
+    const mapBox = document.getElementById("mapBox");
+    const mapImg = document.getElementById("mapImg");
+
+    function pctToPx(xPct, yPct) {
+      const rect = mapImg.getBoundingClientRect();
+      return {
+        x: rect.width * (xPct / 100),
+        y: rect.height * (yPct / 100),
+      };
+    }
+
+    function pxToPct(xPx, yPx) {
+      const rect = mapImg.getBoundingClientRect();
+      return {
+        xPct: (xPx / rect.width) * 100,
+        yPct: (yPx / rect.height) * 100,
+      };
+    }
+
+    async function savePosition(binID, xPct, yPct) {
+      await fetch("/map/position", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ binID, xPct, yPct })
+      });
+    }
+
+    function makePaletteBin(binID) {
+      const el = document.createElement("div");
+      el.className = "bin";
+      el.textContent = "Bin " + binID;
+      el.dataset.binId = binID;
+      el.addEventListener("pointerdown", (e) => startDragFromPalette(e, binID));
+      palette.appendChild(el);
+    }
+
+    function makeMarker(binID, xPct, yPct) {
+      const m = document.createElement("div");
+      m.className = "marker";
+      m.textContent = binID;
+      m.dataset.binId = binID;
+      mapBox.appendChild(m);
+
+      // position it
+      const rect = mapImg.getBoundingClientRect();
+      m.style.left = (rect.width * (xPct/100)) + "px";
+      m.style.top  = (rect.height * (yPct/100)) + "px";
+
+      m.addEventListener("pointerdown", (e) => startDragMarker(e, m));
+      return m;
+    }
+
+    function startDragFromPalette(e, binID) {
+      if (!mapImg) return;
+
+      // create a marker at cursor and drag it
+      const m = document.createElement("div");
+      m.className = "marker";
+      m.textContent = binID;
+      m.dataset.binId = binID;
+      mapBox.appendChild(m);
+
+      startDragMarker(e, m, true);
+    }
+
+    function startDragMarker(e, marker, firstTime=false) {
+      marker.setPointerCapture(e.pointerId);
+
+      const rect = mapImg.getBoundingClientRect();
+      const boxRect = mapBox.getBoundingClientRect();
+
+      function move(ev) {
+        const x = ev.clientX - rect.left;
+        const y = ev.clientY - rect.top;
+
+        // allow free placement (even overlap), but keep inside map bounds
+        const clampedX = Math.max(0, Math.min(rect.width, x));
+        const clampedY = Math.max(0, Math.min(rect.height, y));
+
+        marker.style.left = clampedX + "px";
+        marker.style.top  = clampedY + "px";
+      }
+
+      async function up(ev) {
+        marker.releasePointerCapture(ev.pointerId);
+        marker.removeEventListener("pointermove", move);
+        marker.removeEventListener("pointerup", up);
+
+        const rect2 = mapImg.getBoundingClientRect();
+        const x = parseFloat(marker.style.left);
+        const y = parseFloat(marker.style.top);
+        const { xPct, yPct } = pxToPct(x, y);
+
+        await savePosition(marker.dataset.binId, xPct.toFixed(2), yPct.toFixed(2));
+
+        // If first time, remove from palette
+        if (firstTime) {
+          const p = palette.querySelector(`[data-bin-id="${marker.dataset.binId}"]`);
+          if (p) p.remove();
+          marker.addEventListener("pointerdown", (e2) => startDragMarker(e2, marker));
+        }
+      }
+
+      marker.addEventListener("pointermove", move);
+      marker.addEventListener("pointerup", up);
+
+      // initial move so it appears under cursor
+      move(e);
+    }
+
+    // Build UI once image loads (sizes are correct)
+    if (mapImg) {
+      mapImg.onload = () => {
+        const placed = new Set();
+
+        positions.forEach(p => {
+          if (p.x_pct !== null && p.y_pct !== null) {
+            placed.add(p.bin_id);
+            makeMarker(p.bin_id, Number(p.x_pct), Number(p.y_pct));
+          }
+        });
+
+        // palette = bins not placed yet
+        for (let i=1; i<=15; i++) {
+          if (!placed.has(i)) makePaletteBin(i);
+        }
+      };
+    }
+  </script>
+</body>
+</html>

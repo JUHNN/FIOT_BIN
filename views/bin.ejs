@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Bin <%= binID %> Trend</title>
+  <style>
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f0f2f5; text-align: center; padding: 40px; }
+    .card { background: white; padding: 20px; border-radius: 15px; max-width: 900px; margin: 0 auto; box-shadow: 0 10px 20px rgba(0,0,0,0.05); border: 1px solid #e0e0e0; }
+    .topbar { display:flex; justify-content: space-between; align-items:center; gap: 10px; margin-bottom: 15px; flex-wrap: wrap; }
+    .btn { padding: 10px 14px; border-radius: 10px; border: 1px solid #ddd; background: #fff; cursor: pointer; }
+    .btn:hover { background: #f7f7f7; }
+    a { text-decoration: none; color: inherit; }
+    canvas { background: #fff; border-radius: 10px; }
+    small { color: #6c757d; }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <div class="topbar">
+      <a class="btn" href="/dashboard">← Back</a>
+      <h2 style="margin:0;">Bin <%= binID %> — Last 30 Minutes</h2>
+      <button class="btn" id="resetBtn">Reset</button>
+    </div>
+
+    <small id="status">Loading…</small>
+    <div style="margin-top: 15px;">
+      <canvas id="trendChart" height="120"></canvas>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    const binID = <%= binID %>;
+    let chart = null;
+
+    async function loadData() {
+      document.getElementById("status").textContent = "Loading…";
+
+      // Server returns last 30 minutes by default
+      const resp = await fetch(`/bin/${binID}/history`);
+      const data = await resp.json();
+
+      const labels = data.labels || [];
+      const values = data.values || [];
+
+      document.getElementById("status").textContent =
+        labels.length ? `Showing ${labels.length} points.` : "No data yet for the last 30 minutes.";
+
+      const ctx = document.getElementById("trendChart").getContext("2d");
+      if (chart) chart.destroy();
+
+      chart = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels,
+          datasets: [{
+            label: "Fullness (%)",
+            data: values,
+            tension: 0.25,
+            pointRadius: 0,
+          }]
+        },
+        options: {
+          responsive: true,
+          scales: {
+            y: { min: 0, max: 100, ticks: { callback: v => v + "%" } }
+          }
+        }
+      });
+    }
+
+    document.getElementById("resetBtn").addEventListener("click", async () => {
+      const ok = confirm("Clear ALL history for this bin?");
+      if (!ok) return;
+
+      const resp = await fetch(`/bin/${binID}/reset`, { method: "POST" });
+      if (!resp.ok) {
+        alert("Reset failed.");
+        return;
+      }
+
+      await loadData();
+    });
+
+    loadData();
+  </script>
+
+</body>
+</html>
